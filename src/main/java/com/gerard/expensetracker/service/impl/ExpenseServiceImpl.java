@@ -1,6 +1,7 @@
 package com.gerard.expensetracker.service.impl;
 
 import com.gerard.expensetracker.dto.request.CreateExpenseRequest;
+import com.gerard.expensetracker.dto.request.UpdateExpenseRequest;
 import com.gerard.expensetracker.dto.response.ExpenseResponse;
 import com.gerard.expensetracker.entity.Expense;
 import com.gerard.expensetracker.exception.ExpenseNotFoundException;
@@ -43,5 +44,16 @@ public class ExpenseServiceImpl implements ExpenseService {
                 .orElseThrow(() -> new ExpenseNotFoundException(id));
 
         return expenseMapper.toResponse(expense);
+    }
+
+    @Override
+    public ExpenseResponse updateExpense(Long id, UpdateExpenseRequest request) {
+        Expense expense = expenseRepository.findById(id)
+                .orElseThrow(() -> new ExpenseNotFoundException(id));
+
+        expenseMapper.updateEntity(request, expense);
+        Expense updatedExpense = expenseRepository.save(expense);
+
+        return expenseMapper.toResponse(updatedExpense);
     }
 }

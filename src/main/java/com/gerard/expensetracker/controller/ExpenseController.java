@@ -1,6 +1,7 @@
 package com.gerard.expensetracker.controller;
 
 import com.gerard.expensetracker.dto.request.CreateExpenseRequest;
+import com.gerard.expensetracker.dto.request.UpdateExpenseRequest;
 import com.gerard.expensetracker.dto.response.ExpenseResponse;
 import com.gerard.expensetracker.service.ExpenseService;
 import jakarta.validation.Valid;
@@ -39,5 +40,13 @@ public class ExpenseController {
         ExpenseResponse expense = expenseService.findExpenseById(id);
 
         return ResponseEntity.ok(expense);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ExpenseResponse> updateExpense(
+            @PathVariable Long id, @Valid @RequestBody UpdateExpenseRequest request) {
+        ExpenseResponse response = expenseService.updateExpense(id, request);
+
+        return ResponseEntity.ok(response);
     }
 }

@@ -1,11 +1,9 @@
 package com.gerard.expensetracker.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gerard.expensetracker.dto.request.CreateExpenseRequest;
-import com.gerard.expensetracker.entity.Expense;
-import com.gerard.expensetracker.enums.ExpenseCategory;
-import com.gerard.expensetracker.repository.ExpenseRepository;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,13 +12,17 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gerard.expensetracker.dto.request.CreateExpenseRequest;
+import com.gerard.expensetracker.dto.request.UpdateExpenseRequest;
+import com.gerard.expensetracker.entity.Expense;
+import com.gerard.expensetracker.enums.ExpenseCategory;
+import com.gerard.expensetracker.repository.ExpenseRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -36,72 +38,174 @@ class ExpenseControllerIntegrationTest {
     @Autowired
     private ExpenseRepository expenseRepository;
 
+    // URLs
+    private static final String BASE_URL = "/api/v1/expenses";
+    private static final String EXPENSE_BY_ID_URL = BASE_URL + "/{id}";
+
+    // Media Types
+    private static final MediaType JSON = MediaType.APPLICATION_JSON;
+
+    // Test data
+    private static final String TITLE = "Lunch";
+    private static final String UPDATED_TITLE = "Dinner";
+    private static final String DESCRIPTION = "Lunch with colleagues";
+    private static final String UPDATED_DESCRIPTION = "Updated description";
+
+    private static final ExpenseCategory CATEGORY = ExpenseCategory.FOOD;
+
+    private static final BigDecimal AMOUNT = new BigDecimal("12.50");
+    private static final BigDecimal UPDATED_AMOUNT = new BigDecimal("25.00");
+
+    private static final LocalDate EXPENSE_DATE = LocalDate.of(2026, 8, 5);
+    private static final LocalDate UPDATED_EXPENSE_DATE = LocalDate.of(2026, 8, 6);
+
+    private static final Long NON_EXISTING_ID = 999L;
+
+    @DisplayName("Should create a new expense successfully")
     @Test
     void shouldCreateExpenseSuccessfully() throws Exception {
-        CreateExpenseRequest request = CreateExpenseRequest.builder()
-                .title("Lunch")
-                .amount(new BigDecimal("12.50"))
-                .category(ExpenseCategory.FOOD)
-                .expenseDate(LocalDate.of(2026, 8, 5))
-                .description("Lunch with colleagues")
-                .build();
+        // Arrange
+        CreateExpenseRequest request = createExpenseRequest();
 
+        // Act
         mockMvc.perform(
-                post("/api/v1/expenses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request))
+                post(BASE_URL)
+                        .contentType(JSON)
+                        .content(toJson(request))
         )
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.title").value("Lunch"))
-        .andExpect(jsonPath("$.amount").value(12.50))
-        .andExpect(jsonPath("$.category").value("FOOD"));
+        .andExpect(content().contentTypeCompatibleWith(JSON))
+        .andExpect(jsonPath("$.id").exists())
+        .andExpect(jsonPath("$.title").value(TITLE))
+        .andExpect(jsonPath("$.amount").value(AMOUNT.doubleValue()))
+        .andExpect(jsonPath("$.category").value(CATEGORY.name()));
 
+        // Assert
         assertThat(expenseRepository.findAll())
-                .anyMatch(expense -> expense.getTitle().equals("Lunch")
-                        && expense.getAmount().compareTo(new BigDecimal("12.50")) == 0);
+                .anyMatch(expense ->
+                        expense.getTitle().equals(TITLE) && expense.getAmount().compareTo(AMOUNT) == 0);
     }
 
+    @DisplayName("Should get all expenses successfully")
     @Test
     void shouldGetAllExpensesSuccessfully() throws Exception {
-        CreateExpenseRequest request = CreateExpenseRequest.builder()
-                .title("Lunch")
-                .amount(new BigDecimal("12.50"))
-                .category(ExpenseCategory.FOOD)
-                .expenseDate(LocalDate.of(2026, 8, 5))
-                .description("Lunch with colleagues")
-                .build();
+        // Arrange
+        saveExpense();
 
-        mockMvc.perform(
-                post("/api/v1/expenses")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request))
-        );
-
-        mockMvc.perform(
-                get("/api/v1/expenses")
-        )
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$").isArray())
-        .andExpect(jsonPath("$[0].title").value("Lunch"));
+        // Act & Assert
+        mockMvc.perform(get(BASE_URL))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith(JSON))
+            .andExpect(jsonPath("$").isArray())
+            .andExpect(jsonPath("$[*].title").value(hasItem(TITLE)))
+            .andExpect(jsonPath("$[*].category").value(hasItem(CATEGORY.name())));
     }
 
+    @DisplayName("Should get expense by id successfully")
     @Test
     void shouldGetExpenseByIdSuccessfully() throws Exception {
-        Expense expense = expenseRepository.save(
-                Expense.builder()
-                        .title("Lunch")
-                        .amount(new BigDecimal("12.50"))
-                        .category(ExpenseCategory.FOOD)
-                        .expenseDate(LocalDate.of(2026, 8, 5))
-                        .description("Lunch with colleagues")
-                        .build()
-        );
+        // Arrange
+        final Expense expense = saveExpense();
 
+        // Act & Assert
         mockMvc.perform(
-                get("/api/v1/expenses/{id}", expense.getId())
+                get(EXPENSE_BY_ID_URL, expense.getId())
         )
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.title").value("Lunch"))
-        .andExpect(jsonPath("$.category").value("FOOD"));
+        .andExpect(content().contentTypeCompatibleWith(JSON))
+        .andExpect(jsonPath("$.title").value(TITLE))
+        .andExpect(jsonPath("$.category").value(CATEGORY.name()))
+        .andExpect(jsonPath("$.id").value(expense.getId()));
+    }
+
+    @DisplayName("Should update expense successfully")
+    @Test
+    void shouldUpdateExpenseSuccessfully() throws Exception {
+        // Arrange
+        final Expense expense = saveExpense();
+        final UpdateExpenseRequest request = updateExpenseRequest();
+
+        // Act
+        mockMvc.perform(
+                put(EXPENSE_BY_ID_URL, expense.getId())
+                        .contentType(JSON)
+                        .content(toJson(request))
+        )
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(JSON))
+        .andExpect(jsonPath("$.title").value(UPDATED_TITLE))
+        .andExpect(jsonPath("$.amount").value(UPDATED_AMOUNT.doubleValue()))
+        .andExpect(jsonPath("$.description").value(UPDATED_DESCRIPTION))
+        .andExpect(jsonPath("$.category").value(CATEGORY.name()))
+        .andExpect(jsonPath("$.expenseDate").value(UPDATED_EXPENSE_DATE.toString()));
+
+        // Assert
+        final Expense updatedExpense = findExpense(expense.getId());
+        assertUpdatedExpense(updatedExpense);
+    }
+
+    @DisplayName("Should return 404 when updating non existing expense")
+    @Test
+    void shouldReturn404WhenUpdatingNonExistingExpense() throws Exception {
+        // Arrange
+        final UpdateExpenseRequest request = updateExpenseRequest();
+
+        // Act & Assert
+        mockMvc.perform(
+                put(EXPENSE_BY_ID_URL, NON_EXISTING_ID)
+                        .contentType(JSON)
+                        .content(toJson(request))
+        )
+        .andExpect(status().isNotFound());
+    }
+
+    private CreateExpenseRequest createExpenseRequest() {
+        return CreateExpenseRequest.builder()
+                .title(TITLE)
+                .amount(AMOUNT)
+                .category(CATEGORY)
+                .expenseDate(EXPENSE_DATE)
+                .description(DESCRIPTION)
+                .build();
+    }
+
+    private UpdateExpenseRequest updateExpenseRequest() {
+        return UpdateExpenseRequest.builder()
+                .title(UPDATED_TITLE)
+                .amount(UPDATED_AMOUNT)
+                .category(CATEGORY)
+                .expenseDate(UPDATED_EXPENSE_DATE)
+                .description(UPDATED_DESCRIPTION)
+                .build();
+    }
+
+    private Expense createExpenseEntity() {
+        return Expense.builder()
+                .title(TITLE)
+                .amount(AMOUNT)
+                .category(CATEGORY)
+                .expenseDate(EXPENSE_DATE)
+                .description(DESCRIPTION)
+                .build();
+    }
+
+    private Expense saveExpense() {
+        return expenseRepository.save(createExpenseEntity());
+    }
+
+    private Expense findExpense(Long id) {
+        return expenseRepository.findById(id).orElseThrow();
+    }
+
+    private void assertUpdatedExpense(Expense expense) {
+        assertThat(expense.getTitle()).isEqualTo(UPDATED_TITLE);
+        assertThat(expense.getAmount()).isEqualByComparingTo(UPDATED_AMOUNT);
+        assertThat(expense.getDescription()).isEqualTo(UPDATED_DESCRIPTION);
+        assertThat(expense.getExpenseDate()).isEqualTo(UPDATED_EXPENSE_DATE);
+        assertThat(expense.getCategory()).isEqualTo(CATEGORY);
+    }
+
+    private String toJson(Object object) throws Exception {
+        return objectMapper.writeValueAsString(object);
     }
 }

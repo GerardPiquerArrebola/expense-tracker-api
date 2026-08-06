@@ -1,10 +1,10 @@
 package com.gerard.expensetracker.mapper;
 
 import com.gerard.expensetracker.dto.request.CreateExpenseRequest;
+import com.gerard.expensetracker.dto.request.UpdateExpenseRequest;
 import com.gerard.expensetracker.dto.response.ExpenseResponse;
 import com.gerard.expensetracker.entity.Expense;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
+import org.mapstruct.*;
 
 @Mapper(componentModel = "spring")
 public interface ExpenseMapper {
@@ -15,4 +15,7 @@ public interface ExpenseMapper {
     Expense toEntity(CreateExpenseRequest request);
 
     ExpenseResponse toResponse(Expense expense);
+
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    void updateEntity(UpdateExpenseRequest request, @MappingTarget Expense expense);
 }
