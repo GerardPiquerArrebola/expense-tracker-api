@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +28,7 @@ import com.gerard.expensetracker.repository.ExpenseRepository;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@ActiveProfiles("test")
 class ExpenseControllerIntegrationTest {
 
     @Autowired
@@ -69,21 +71,27 @@ class ExpenseControllerIntegrationTest {
 
         // Act
         mockMvc.perform(
-                post(BASE_URL)
-                        .contentType(JSON)
-                        .content(toJson(request))
-        )
-        .andExpect(status().isCreated())
-        .andExpect(content().contentTypeCompatibleWith(JSON))
-        .andExpect(jsonPath("$.id").exists())
-        .andExpect(jsonPath("$.title").value(TITLE))
-        .andExpect(jsonPath("$.amount").value(AMOUNT.doubleValue()))
-        .andExpect(jsonPath("$.category").value(CATEGORY.name()));
+                        post(BASE_URL)
+                                .contentType(JSON)
+                                .content(toJson(request))
+                )
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(JSON))
+                .andExpect(jsonPath("$.id").exists())
+                .andExpect(jsonPath("$.title").value(TITLE))
+                .andExpect(jsonPath("$.amount").value(AMOUNT.doubleValue()))
+                .andExpect(jsonPath("$.category").value(CATEGORY.name()));
 
         // Assert
-        assertThat(expenseRepository.findAll())
-                .anyMatch(expense ->
-                        expense.getTitle().equals(TITLE) && expense.getAmount().compareTo(AMOUNT) == 0);
+        var expenses = expenseRepository.findAll();
+        assertThat(expenses)
+                .hasSize(1)
+                .first()
+                .satisfies(expense -> {
+                    assertThat(expense.getTitle()).isEqualTo(TITLE);
+                    assertThat(expense.getAmount()).isEqualByComparingTo(AMOUNT);
+                    assertThat(expense.getCategory()).isEqualTo(CATEGORY);
+                });
     }
 
     @DisplayName("Should get all expenses successfully")
