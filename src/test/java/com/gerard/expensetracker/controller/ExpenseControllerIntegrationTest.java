@@ -83,7 +83,7 @@ class ExpenseControllerIntegrationTest {
                 .andExpect(jsonPath("$.category").value(CATEGORY.name()));
 
         // Assert
-        var expenses = expenseRepository.findAll();
+        final var expenses = expenseRepository.findAll();
         assertThat(expenses)
                 .hasSize(1)
                 .first()
@@ -165,6 +165,56 @@ class ExpenseControllerIntegrationTest {
                         .content(toJson(request))
         )
         .andExpect(status().isNotFound());
+    }
+
+    @DisplayName("Should delete expense successfully")
+    @Test
+    void shouldDeleteExpenseSuccessfully() throws Exception {
+        // Arrange
+        final Expense expense = saveExpense();
+
+        // Act
+        mockMvc.perform(delete(EXPENSE_BY_ID_URL, expense.getId()))
+                .andExpect(status().isNoContent());
+
+        // Assert
+        assertThat(expenseRepository.existsById(expense.getId())).isFalse();
+    }
+
+    @DisplayName("Should return 404 when deleting non existing expense")
+    @Test
+    void shouldReturn404WhenDeletingNonExistingExpense() throws Exception {
+        // Arrange
+        // Nothing to arrange
+
+        // Act & Assert
+        mockMvc.perform(delete(EXPENSE_BY_ID_URL, NON_EXISTING_ID))
+                .andExpect(status().isNotFound());
+    }
+
+    @DisplayName("Should return 404 when getting non existing expense")
+    @Test
+    void shouldReturn404WhenGettingNonExistingExpense() throws Exception {
+        // Arrange
+        // Nothing to arrange
+
+        // Act & Assert
+        mockMvc.perform(get(EXPENSE_BY_ID_URL, NON_EXISTING_ID))
+                .andExpect(status().isNotFound());
+    }
+
+    @DisplayName("Should return empty list when there are no expenses")
+    @Test
+    void shouldReturnEmptyListWhenNoExpensesExist() throws Exception {
+        // Arrange
+        // Database is empty
+
+        // Act & Assert
+        mockMvc.perform(get(BASE_URL))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(JSON))
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
     }
 
     private CreateExpenseRequest createExpenseRequest() {

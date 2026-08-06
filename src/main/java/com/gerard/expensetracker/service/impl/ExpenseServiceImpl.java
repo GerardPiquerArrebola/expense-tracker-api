@@ -56,4 +56,12 @@ public class ExpenseServiceImpl implements ExpenseService {
 
         return expenseMapper.toResponse(updatedExpense);
     }
+
+    @Override
+    public void deleteExpense(Long id) {
+        Expense expense = expenseRepository.findById(id)
+                .orElseThrow(() -> new ExpenseNotFoundException(id));
+
+        expenseRepository.delete(expense);
+    }
 }
